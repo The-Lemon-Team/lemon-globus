@@ -1,0 +1,16 @@
+{
+  "name": "lemon-globus",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Lemon Globus — standalone 3D Globe & 2.5D local map frontend engine, contracts, Angular 18 UI, and playground",
+  "scripts": {
+    "contracts:build": "./playground/node_modules/.bin/tsc -p packages/globus-contracts/tsconfig.build.json",
+    "core:build": "./playground/node_modules/.bin/tsc -p packages/globus-core/tsconfig.build.json",
+    "angular:build": "node packages/globus-angular/scripts/build.mjs",
+    "build:packages": "npm run contracts:build && npm run core:build && npm run angular:build",
+    "playground:install": "npm --prefix playground install",
+    "playground:start": "npm --prefix playground start",
+    "playground:build": "npm --prefix playground run build",
+    "build": "npm run build:packages && npm run playground:build"
+  }
+}

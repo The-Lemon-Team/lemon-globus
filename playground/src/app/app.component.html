@@ -1,0 +1,21 @@
+<div class="relative h-screen w-screen overflow-hidden">
+  <lemon-globus-view
+    [pins]="pins"
+    badgeText="🌍 Lemon Globus"
+    sidebarTitle="Точки песочницы"
+    [showUnplacedTab]="false"
+    [showInspectAction]="false"
+    [cameraConstraints]="cameraConstraints()"
+    initialTheme="realistic"
+    initialArcsMode="route"
+  />
+
+  <button
+    type="button"
+    class="globe-pill fixed bottom-4 left-4 z-30"
+    [class.is-active]="lockedMode()"
+    (click)="lockedMode.set(!lockedMode())"
+  >
+    {{ lockedMode() ? '🔒 Режим: закреплённая Алексеевская' : '🌐 Режим: свободный глобус' }}
+  </button>
+</div>

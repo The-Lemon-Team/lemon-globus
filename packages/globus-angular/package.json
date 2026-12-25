@@ -1,0 +1,32 @@
+{
+  "name": "@lemon/globus-angular",
+  "version": "0.1.0",
+  "description": "Shared Angular 18 standalone UI components for Lemon Globus (<lemon-globus-view>, <lemon-geo-picker>, chronicle bar, sidebar, pin detail)",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./styles/globus.css": "./src/styles/globus.css"
+  },
+  "files": [
+    "dist",
+    "src",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "node scripts/build.mjs"
+  },
+  "dependencies": {
+    "@lemon/globus-contracts": "file:../globus-contracts",
+    "@lemon/globus-core": "file:../globus-core"
+  },
+  "peerDependencies": {
+    "@angular/common": "^18.0.0",
+    "@angular/core": "^18.0.0",
+    "@angular/platform-browser": "^18.0.0"
+  }
+}

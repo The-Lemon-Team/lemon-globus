@@ -1,0 +1,144 @@
+<aside
+  class="globe-panel globe-sidebar"
+  [class.globe-panel--dark]="isDark()"
+  aria-label="Список меток на глобусе"
+>
+  <div class="globe-sidebar__head">
+    <div class="flex items-center justify-between gap-2">
+      <div class="flex items-center gap-1.5">
+        <span class="text-sm" aria-hidden="true">🗺️</span>
+        <span class="text-xs font-bold tracking-tight">{{ sidebarTitle() }}</span>
+        <span class="globe-chip-date">{{ pins().length }}</span>
+      </div>
+      <button
+        type="button"
+        class="globe-icon-btn"
+        (click)="closeSidebar.emit()"
+        title="Свернуть список"
+        aria-label="Свернуть список"
+      >
+        ✕
+      </button>
+    </div>
+
+    @if (showUnplacedTab()) {
+      <div class="mt-2 grid grid-cols-2 gap-1 rounded-xl bg-black/5 p-0.5 dark:bg-white/10">
+        <button
+          type="button"
+          class="globe-tab"
+          [class.is-active]="effectiveTab() === 'placed'"
+          (click)="tab.set('placed')"
+        >
+          🌍 На карте ({{ pins().length }})
+        </button>
+        <button
+          type="button"
+          class="globe-tab"
+          [class.is-active]="effectiveTab() === 'unplaced'"
+          (click)="tab.set('unplaced')"
+        >
+          📌 Без точки ({{ unplacedItems().length }})
+        </button>
+      </div>
+    }
+
+    <input
+      type="search"
+      class="globe-search mt-2"
+      placeholder="Поиск по заметкам, местам и тегам…"
+      [value]="query()"
+      (input)="query.set($any($event.target).value)"
+      aria-label="Поиск по заметкам на глобусе"
+    />
+  </div>
+
+  <div class="globe-sidebar__list board-scroll">
+    @if (effectiveTab() === 'placed') {
+      @for (pin of filteredPins(); track pin.id) {
+        <button
+          type="button"
+          class="globe-note-row"
+          [class.is-active]="activePinId() === pin.id"
+          (click)="selectPin.emit(pin)"
+        >
+          <span
+            class="globe-note-row__badge overflow-hidden"
+            [style.background]="pin.accentBg"
+            [style.borderColor]="pin.color"
+          >
+            @if (pin.pinIconUrl && !failedIconIds().has(pin.id); as _showIcon) {
+              <img
+                [src]="pin.pinIconUrl!"
+                [alt]="pin.placeLabel"
+                class="h-full w-full rounded-full object-cover object-top"
+                loading="lazy"
+                (error)="onPinIconError(pin.id)"
+              />
+            } @else {
+              {{ pin.emoji }}
+            }
+          </span>
+          <span class="min-w-0 flex-1 text-left">
+            <span class="flex items-center justify-between gap-1.5">
+              <span class="truncate text-xs font-semibold">{{ pin.title }}</span>
+              @if (pin.shortDateLabel) {
+                <span class="globe-chip-date shrink-0">{{ pin.shortDateLabel }}</span>
+              }
+            </span>
+            <span class="mt-0.5 block truncate text-[10px] opacity-75">
+              {{ pin.placeLabel }} · {{ coordsLabel(pin) }}
+            </span>
+          </span>
+        </button>
+      } @empty {
+        <div class="px-3 py-6 text-center text-xs opacity-70">
+          <p class="font-medium">Пока нет меток по этому фильтру</p>
+          @if (canPost()) {
+            <button
+              type="button"
+              class="globe-pill is-accent mt-2"
+              (click)="startCreateOnGlobe.emit()"
+            >
+              📍 Поставить первую точку
+            </button>
+          }
+        </div>
+      }
+    } @else {
+      @for (item of filteredUnplaced(); track item.id) {
+        <div class="globe-note-row" [class.is-active]="assigningItemId() === item.id">
+          <div class="min-w-0 flex-1">
+            <div class="truncate text-xs font-semibold">{{ item.title }}</div>
+            <div class="mt-0.5 truncate text-[10px] opacity-70">
+              {{ item.actorName }}@if (item.dateLabel) { · {{ item.dateLabel }} }
+            </div>
+          </div>
+          @if (canPost()) {
+            @if (assigningItemId() === item.id) {
+              <button
+                type="button"
+                class="globe-pill shrink-0"
+                (click)="cancelAssign.emit()"
+              >
+                Отмена
+              </button>
+            } @else {
+              <button
+                type="button"
+                class="globe-pill is-accent shrink-0"
+                (click)="startAssign.emit(item)"
+                title="Кликните на глобус, чтобы привязать запись"
+              >
+                📍 На карту
+              </button>
+            }
+          }
+        </div>
+      } @empty {
+        <div class="px-3 py-6 text-center text-xs opacity-70">
+          Все записи уже привязаны к точкам на карте 🌍
+        </div>
+      }
+    }
+  </div>
+</aside>

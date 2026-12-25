@@ -1,0 +1,25 @@
+{
+  "name": "@lemon/globus-contracts",
+  "version": "0.1.0",
+  "description": "Zero-dependency TypeScript interfaces, JSON dataset contracts, and geo helpers for Lemon Globus",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "src",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json"
+  },
+  "devDependencies": {
+    "typescript": "~5.5.2"
+  }
+}
