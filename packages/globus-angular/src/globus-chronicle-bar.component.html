@@ -4,7 +4,7 @@
   aria-label="Хронология событий по миру"
 >
   <div class="globe-chronicle__top">
-    <div class="flex items-center gap-1.5">
+    <div class="globe-chronicle__actions">
       <button
         type="button"
         class="globe-pill is-accent"
@@ -34,18 +34,28 @@
         (click)="toggleProgressive.emit()"
         title="Нарастанием (от января до выбранной даты) или все точки сразу"
       >
-        {{ progressive() ? '📈 Нарастанием' : '🌐 Весь период' }}
+        <span>{{ progressive() ? '📈' : '🌐' }}</span>
+        <span class="hidden sm:inline">{{ progressive() ? 'Нарастанием' : 'Весь период' }}</span>
       </button>
     </div>
 
     @if (activePin(); as cur) {
       <div class="globe-chronicle__meta">
         <span class="globe-chip-mini">{{ cur.shortDateLabel || cur.dateKey || yearLabel() }}</span>
-        <span class="truncate text-[11px] font-bold">{{ cur.placeLabel }}</span>
-        <span class="hidden truncate text-[11px] opacity-75 md:inline">· {{ cur.title }}</span>
+        <span class="min-w-0 truncate text-[11px] font-bold">{{ cur.placeLabel }}</span>
+        <span class="hidden min-w-0 truncate text-[11px] opacity-75 md:inline">· {{ cur.title }}</span>
         <span class="ml-auto shrink-0 font-mono text-[10px] opacity-70">
           {{ currentIndex() + 1 }}/{{ pins().length }}
         </span>
+        <button
+          type="button"
+          class="globe-icon-btn shrink-0"
+          (click)="closed.emit()"
+          title="Свернуть хронологию"
+          aria-label="Свернуть хронологию"
+        >
+          ✕
+        </button>
       </div>
     }
   </div>

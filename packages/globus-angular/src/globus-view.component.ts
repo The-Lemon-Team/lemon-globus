@@ -62,7 +62,7 @@ interface CountryHoverTooltip {
   templateUrl: './globus-view.component.html',
   styleUrl: './globus-view.component.css',
   host: {
-    '(document:keydown.escape)': 'onEscape()',
+    '(document:keydown.escape)': 'onEscape($event)',
   },
 })
 export class GlobusViewComponent implements AfterViewInit {
@@ -97,6 +97,7 @@ export class GlobusViewComponent implements AfterViewInit {
   readonly inspectPin = output<GlobusPin>();
   readonly editPin = output<GlobusPin>();
   readonly selectPinChange = output<GlobusPin | null>();
+  readonly themeChange = output<GlobusThemeId>();
   readonly cameraGeoChange = output<{ lat: number; lon: number }>();
   readonly zoomChange = output<number>();
 
@@ -168,7 +169,9 @@ export class GlobusViewComponent implements AfterViewInit {
         const initTheme = this.initialTheme();
         const dark = this.isDarkMode();
         if (!this.userPickedTheme) {
-          this.themeId.set(initTheme ?? (dark ? 'night' : 'realistic'));
+          const resolved = initTheme ?? (dark ? 'night' : 'realistic');
+          this.themeId.set(resolved);
+          this.themeChange.emit(resolved);
         }
       },
       { allowSignalWrites: true },
@@ -206,6 +209,7 @@ export class GlobusViewComponent implements AfterViewInit {
           showCountries: this.showCountries(),
           autoRotate: this.autoRotate(),
           sidebarOpen: this.sidebarOpen(),
+          chronicleOpen: this.chronicle.open() && this.chroniclePins().length >= 2,
           isPickMode: this.isPickMode(),
           pins: this.visiblePins(),
           arcs: this.arcs(),
@@ -257,7 +261,7 @@ export class GlobusViewComponent implements AfterViewInit {
       if (initial) controller.flyTo(initial.lat, initial.lon);
     }
     if (this.initialChronicleOpen() && this.chroniclePins().length >= 2) {
-      this.chronicle.setOpen(true);
+      this.chronicle.setOpen(true, true);
     }
     this.destroyRef.onDestroy(() => {
       controller.destroy();
@@ -268,6 +272,18 @@ export class GlobusViewComponent implements AfterViewInit {
   setTheme(id: GlobusThemeId): void {
     this.userPickedTheme = true;
     this.themeId.set(id);
+    this.themeChange.emit(id);
+  }
+
+  zoomBy(factor: number): void {
+    if (!this.viewport) return;
+    this.viewport.setZoom(this.viewport.getZoom() * factor);
+  }
+
+  onInspectPinClick(pin: GlobusPin): void {
+    this.hoveredTooltip.set(null);
+    this.hoveredCountry.set(null);
+    this.inspectPin.emit(pin);
   }
 
   positionPopup(pos: Parameters<typeof positionPinPopupElement>[2]): void {
@@ -322,11 +338,14 @@ export class GlobusViewComponent implements AfterViewInit {
     this.viewport?.clearPickHover();
   }
 
-  selectPin(pin: GlobusPin): void {
+  selectPin(pin: GlobusPin, closeDrawerOnMobile = false): void {
     this.chronicle.stop();
     this.activePinId.set(pin.id);
     this.selectPinChange.emit(pin);
     this.chronicle.syncIndexById(pin.id);
+    if (closeDrawerOnMobile && typeof window !== 'undefined' && window.innerWidth < 900) {
+      this.sidebarOpen.set(false);
+    }
     this.viewport?.flyTo(pin.lat, pin.lon);
   }
 
@@ -364,7 +383,8 @@ export class GlobusViewComponent implements AfterViewInit {
     }
   }
 
-  onEscape(): void {
+  onEscape(event?: Event): void {
+    if (event?.defaultPrevented) return;
     if (this.isPickMode()) {
       this.cancelPickMode();
     } else if (this.activePinId()) {

@@ -21,7 +21,7 @@ export class GlobusChronicleStore implements OnDestroy {
     this.onSeekCallback = onSeek;
   }
 
-  toggleOpen(): boolean {
+  toggleOpen(silent = false): boolean {
     const next = !this.open();
     this.open.set(next);
     if (!next) {
@@ -29,15 +29,15 @@ export class GlobusChronicleStore implements OnDestroy {
       return false;
     }
     const pins = this.pinsResolver?.() ?? [];
-    if (pins.length > 0) {
+    if (pins.length > 0 && !silent) {
       this.seek(Math.min(this.index(), pins.length - 1));
     }
     return true;
   }
 
-  setOpen(open: boolean): void {
+  setOpen(open: boolean, silent = false): void {
     if (this.open() === open) return;
-    this.toggleOpen();
+    this.toggleOpen(silent);
   }
 
   togglePlay(): boolean {

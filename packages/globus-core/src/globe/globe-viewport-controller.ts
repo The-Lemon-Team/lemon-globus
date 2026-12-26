@@ -15,6 +15,7 @@ export interface GlobeViewportSnapshot {
   showCountries: boolean;
   autoRotate: boolean;
   sidebarOpen: boolean;
+  chronicleOpen?: boolean;
   isPickMode: boolean;
   pins: readonly GlobePinItem[];
   arcs: readonly GlobeArcPair[];
@@ -33,6 +34,13 @@ export interface GlobePinAnchorPos {
   stageHeight: number;
 }
 
+function readCssPx(el: HTMLElement, prop: string, fallback: number): number {
+  const raw = getComputedStyle(el).getPropertyValue(prop).trim();
+  if (!raw) return fallback;
+  const parsed = Number.parseFloat(raw);
+  return Number.isFinite(parsed) ? parsed : fallback;
+}
+
 /** Positions the pin-anchored news popup beside the bouncing pin without touching NgZone. */
 export function positionPinPopupElement(
   el: HTMLElement | null | undefined,
@@ -47,8 +55,20 @@ export function positionPinPopupElement(
     el.style.pointerEvents = 'none';
     return;
   }
+
+  // On mobile portrait screens, dock as a clean bottom sheet via CSS so it never covers the globe center or overlaps panels.
+  if (pos.stageWidth <= 640) {
+    el.dataset['layout'] = 'sheet';
+    el.dataset['side'] = 'bottom';
+    el.style.transform = '';
+    el.style.maxHeight = '';
+    el.style.opacity = '1';
+    el.style.pointerEvents = 'auto';
+    return;
+  }
+
+  el.dataset['layout'] = 'floating';
   const boxW = el.offsetWidth || 308;
-  const boxH = el.offsetHeight || 180;
   const minLeft = sidebarOpen && pos.stageWidth >= 900 ? 332 : 14;
   const maxLeft = Math.max(minLeft, pos.stageWidth - boxW - 14);
   const gap = 26;
@@ -61,9 +81,19 @@ export function positionPinPopupElement(
   }
   left = Math.max(minLeft, Math.min(maxLeft, left));
 
-  const headerTop = Number.parseFloat(getComputedStyle(hostEl).getPropertyValue('--board-top-clear')) || 176;
-  const minTop = headerTop + 56;
-  const bottomReserve = chronicleVisible ? 186 : 86;
+  const headerTop = readCssPx(hostEl, '--board-top-clear', 176);
+  const bottomClear = readCssPx(hostEl, '--board-bottom-clear', 74);
+  const toolbarEl = hostEl.querySelector<HTMLElement>('.globe-toolbar');
+  const toolbarH = toolbarEl ? toolbarEl.getBoundingClientRect().height : 40;
+  const minTop = headerTop + toolbarH + 12;
+
+  const chronicleEl = chronicleVisible ? hostEl.querySelector<HTMLElement>('.globe-chronicle') : null;
+  const chronicleH = chronicleEl ? chronicleEl.getBoundingClientRect().height : chronicleVisible ? 96 : 0;
+  const bottomReserve = bottomClear + (chronicleVisible ? chronicleH + 12 : 14);
+
+  const availH = Math.max(120, pos.stageHeight - minTop - bottomReserve);
+  el.style.maxHeight = `${Math.floor(availH)}px`;
+  const boxH = Math.min(el.offsetHeight || 180, availH);
   const maxTop = Math.max(minTop, pos.stageHeight - bottomReserve - boxH);
   const top = Math.max(minTop, Math.min(maxTop, pos.y - boxH * 0.42));
   const arrowY = Math.max(18, Math.min(boxH - 22, pos.y - top));
@@ -148,6 +178,7 @@ export class GlobeViewportController {
     this.resizeObserver?.observe(this.host);
     window.addEventListener('resize', this.handleResize, { passive: true });
     this.canvas.addEventListener('pointerdown', this.onPointerDown);
+    this.canvas.addEventListener('pointerleave', this.onPointerLeave);
     window.addEventListener('pointermove', this.onPointerMove, { passive: true });
     window.addEventListener('pointerup', this.onPointerUp);
     window.addEventListener('pointercancel', this.onPointerUp);
@@ -160,6 +191,7 @@ export class GlobeViewportController {
     this.resizeObserver?.disconnect();
     window.removeEventListener('resize', this.handleResize);
     this.canvas.removeEventListener('pointerdown', this.onPointerDown);
+    this.canvas.removeEventListener('pointerleave', this.onPointerLeave);
     window.removeEventListener('pointermove', this.onPointerMove);
     window.removeEventListener('pointerup', this.onPointerUp);
     window.removeEventListener('pointercancel', this.onPointerUp);
@@ -254,12 +286,22 @@ export class GlobeViewportController {
     }
   }
 
-  private sphereLayout(sidebarOpen: boolean): { cx: number; cy: number; radius: number } {
-    const offsetX = sidebarOpen && this.width >= 1024 ? 116 : 0;
+  private sphereLayout(sidebarOpen: boolean, chronicleOpen = false): { cx: number; cy: number; radius: number } {
+    const isDesktopSidebar = sidebarOpen && this.width >= 1024;
+    const offsetX = isDesktopSidebar ? 116 : 0;
+    const topClear = readCssPx(this.host, '--board-top-clear', 176);
+    const bottomClear = readCssPx(this.host, '--board-bottom-clear', 74);
+    const toolbarBand = this.width <= 640 ? 96 : 54;
+    const topEdge = topClear + toolbarBand;
+    const chronicleBand = chronicleOpen ? (this.width <= 640 ? 150 : this.height <= 480 ? 64 : 104) : 12;
+    const bottomEdge = this.height - bottomClear - chronicleBand;
+    const availH = Math.max(160, bottomEdge - topEdge);
+    const availW = Math.max(220, this.width - (isDesktopSidebar ? 320 : 24));
     const cx = this.width / 2 + offsetX;
-    const cy = this.height / 2 + 54;
-    const baseRadius = Math.min(this.width, this.height) * 0.31;
-    return { cx, cy, radius: Math.max(104, baseRadius * this.zoom) };
+    const cy = topEdge + availH / 2;
+    const radiusScale = this.width <= 640 ? 0.43 : 0.38;
+    const baseRadius = Math.min(availW, availH) * radiusScale;
+    return { cx, cy, radius: Math.max(92, baseRadius * this.zoom) };
   }
 
   private readonly handleResize = (): void => {
@@ -339,8 +381,14 @@ export class GlobeViewportController {
       return;
     }
 
+    // Ignore hover hit-testing on touch pointers or when cursor is over UI overlays (sidebar, popup, modal, toolbar).
+    if (e.pointerType === 'touch' || e.target !== this.canvas) {
+      this.clearHoverState();
+      return;
+    }
+
     const snap = this.callbacks.getSnapshot();
-    const { cx, cy, radius } = this.sphereLayout(snap.sidebarOpen);
+    const { cx, cy, radius } = this.sphereLayout(snap.sidebarOpen, snap.chronicleOpen);
     if (snap.isPickMode) {
       const geo = screenToLatLon(pt.x, pt.y, cx, cy, radius, this.rotLon, this.rotLat);
       this.pickHover = geo ? { sx: pt.x, sy: pt.y, ...geo } : null;
@@ -380,6 +428,23 @@ export class GlobeViewportController {
     }
   };
 
+  private clearHoverState(): void {
+    if (this.hoveredId !== null) {
+      this.hoveredId = null;
+      this.callbacks.onHoverPin(null);
+    }
+    if (this.hoveredCountryId !== null) {
+      this.hoveredCountryId = null;
+      this.callbacks.onHoverCountry(null);
+    }
+  }
+
+  private readonly onPointerLeave = (): void => {
+    if (!this.isDragging) {
+      this.clearHoverState();
+    }
+  };
+
   private syncHoveredCountry(country: CartoonCountry | null, clientX: number, clientY: number): void {
     const nextId = country?.id ?? null;
     if (nextId === this.hoveredCountryId && !country) return;
@@ -403,7 +468,7 @@ export class GlobeViewportController {
     const pt = this.localCoords(e);
     const snap = this.callbacks.getSnapshot();
     if (snap.isPickMode) {
-      const { cx, cy, radius } = this.sphereLayout(snap.sidebarOpen);
+      const { cx, cy, radius } = this.sphereLayout(snap.sidebarOpen, snap.chronicleOpen);
       const geo = screenToLatLon(pt.x, pt.y, cx, cy, radius, this.rotLon, this.rotLat);
       if (geo) {
         this.callbacks.onPickGeo({ lat: geo.lat, lon: geo.lon, clientX: e.clientX, clientY: e.clientY });
@@ -440,7 +505,7 @@ export class GlobeViewportController {
   private drawCurrentFrame(now: number): void {
     if (!this.ctx) return;
     const snap = this.callbacks.getSnapshot();
-    const { cx, cy, radius } = this.sphereLayout(snap.sidebarOpen);
+    const { cx, cy, radius } = this.sphereLayout(snap.sidebarOpen, snap.chronicleOpen);
     this.projectedPins = this.renderer.draw(this.ctx, {
       width: this.width,
       height: this.height,
